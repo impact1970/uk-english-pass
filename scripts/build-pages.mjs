@@ -111,7 +111,11 @@ const homepage = home.replace('<div id="root"></div>', readingView)
 assert(homepage.includes(readingView+'</body>'))
 assert.equal(homepage.match(/<footer\b/g)?.length, 1)
 writeFileSync('dist/index.html', homepage)
-if (!/name="robots" content="noindex/i.test(read('dist/octopus/index.html'))) paths.add('octopus/')
+// Keep the calculator crawlable so search engines can see its noindex directive.
+const calculator = read('dist/octopus/index.html').split('</head>')[0]
+assert(calculator.includes('<meta name="robots" content="noindex">'))
+assert(calculator.includes('<link rel="canonical" href="'+origin+'octopus/">'))
+assert(!paths.has('octopus/'))
 const urls = Array.from(paths, p => `  <url><loc>${origin}${p}</loc></url>`)
 writeFileSync('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -119,6 +123,7 @@ ${urls.join('\n')}
 </urlset>\n`)
 for (const p of paths) {
   const html = read('dist/'+p+'index.html')
+  assert(!/<meta[^>]+content="[^"]*noindex/i.test(html),p)
   if (p.startsWith('lessons/')) {
     assert(html.includes('href="'+base+'?lesson='+p.split('/')[1]+'#practice"'),p)
     assert.equal(html.match(/<details>/g)?.length,3,p)
