@@ -89,10 +89,17 @@ page('contact/', '聯絡我們', '回報英語題目、中文解說或播放問�
 相關原文或播放時間：
 建議修正：
 裝置及瀏覽器（如涉及播放）：</textarea></label>`)
-page('privacy/', '私隱政策', '了解練習進度、裝置儲存、外部服務及清除資料的方法。', `
+page('privacy/', '私隱政策', '了解 UK English Pass 如何儲存學習進度、使用第三方服務，以及如何管理廣告 Cookie、個人化設定和本機資料。', `
 <h2>練習資料</h2><p>互動練習把答案、完成課堂及色彩模式存放在目前瀏覽器的 localStorage（ukep-progress、ukep-theme）。練習程式不會將答案上傳至帳戶。共用裝置的其他使用者可能看到紀錄。</p>
 <h2>連線及第三方服務</h2><p>網站經 Cloudflare 及網站伺服器提供，處理請求時可能記錄 IP 位址、網址、時間及瀏覽器資料。載入 Google Fonts 會向 Google 請求字型。播放失敗時，裝置的語音服務可能處理聆聽稿。公開回報由 GitHub 處理。</p>
-<p>如啟用 Google 廣告，Google 及廣告合作夥伴可能使用 Cookie、裝置識別碼和 IP 位址提供、衡量或個人化廣告。詳見 <a href="https://policies.google.com/technologies/partner-sites">Google 如何使用合作網站資料</a> 及 <a href="https://myadcenter.google.com/">廣告偏好設定</a>。</p>
+<h2>廣告和 Cookie</h2>
+<p>如本站啟用 Google AdSense，Google 及其他第三方供應商可能使用 Cookie，根據你過往瀏覽本站或其他網站的紀錄投放廣告。Google 及其合作夥伴可透過廣告 Cookie 提供個人化廣告，亦可能使用裝置識別碼和 IP 位址來投放廣告、衡量成效及偵測無效流量。詳見<a href="https://policies.google.com/technologies/partner-sites">Google 如何使用合作網站的資料</a>。</p>
+<h3>如何管理廣告選擇</h3>
+<ul>
+<li>如頁面顯示廣告同意訊息，你可選擇同意、不同意或管理選項。如要更改選擇或撤回同意，請使用頁面的私隱設定連結重新開啟訊息。</li>
+<li>你可在<a href="https://myadcenter.google.com/">我的廣告中心</a>關閉 Google 個人化廣告，亦可透過 <a href="https://www.youronlinechoices.com/uk/your-ad-choices">Your Online Choices（英國）</a> 或 <a href="https://youradchoices.com/control">YourAdChoices（美國）</a> 管理參與計劃的供應商所提供的個人化廣告。關閉個人化廣告後，你仍可能看到廣告。</li>
+<li>你可以透過瀏覽器設定封鎖或刪除 Cookie。這與下方清除學習紀錄的操作不同。</li>
+</ul>
 <h2>同一網域的電費工具</h2><p>如使用電表連接功能，工具會在本機儲存 API 金鑰、MPAN 和電表序號，並向 Octopus Energy 查詢用電資料。工具亦從外部載入字型、Tailwind 和 Chart.js。請避免在共用裝置儲存金鑰。</p>
 <h2>清除紀錄</h2><p>在瀏覽器設定中清除 whitehere.com 的網站資料，會一併移除本機學習紀錄及電表設定。此操作無法從本站還原。</p>`)
 page('terms/', '使用條款', '了解自修教材的用途、授權、進度記錄和錯誤回報方式。', `
@@ -112,7 +119,13 @@ assert(homepage.includes(readingView+'</body>'))
 assert.equal(homepage.match(/<footer\b/g)?.length, 1)
 writeFileSync('dist/index.html', homepage)
 // Keep the calculator crawlable so search engines can see its noindex directive.
-const calculator = read('dist/octopus/index.html').split('</head>')[0]
+// Only the interactive homepage may contain AdSense ad units.
+function checkAdFree(html, path) {
+  assert.doesNotMatch(html, /adsbygoogle|data-ad-slot\s*=|pagead2\.googlesyndication\.com\/pagead\/js/i, path)
+}
+const tool = read('dist/octopus/index.html')
+checkAdFree(tool, 'octopus/')
+const calculator = tool.split('</head>')[0]
 assert(calculator.includes('<meta name="robots" content="noindex">'))
 assert(calculator.includes('<link rel="canonical" href="'+origin+'octopus/">'))
 assert(!paths.has('octopus/'))
@@ -124,6 +137,7 @@ ${urls.join('\n')}
 for (const p of paths) {
   const html = read('dist/'+p+'index.html')
   assert(!/<meta[^>]+content="[^"]*noindex/i.test(html),p)
+  if (p) checkAdFree(html, p)
   if (p.startsWith('lessons/')) {
     assert(html.includes('href="'+base+'?lesson='+p.split('/')[1]+'#practice"'),p)
     assert.equal(html.match(/<details>/g)?.length,3,p)
