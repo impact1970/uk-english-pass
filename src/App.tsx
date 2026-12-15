@@ -121,7 +121,13 @@ function App() {
 
     {legalPage ? <LegalPage /> : <>
     <section className="hero">
-      <div><p className="eyebrow">B1 — B2 LISTENING LAB</p><h1>聽懂英式英語，<br/><em>逐課建立信心。</em></h1><p>{totalLessons} 篇原創生活對話、{totalQuestions} 條精準練習，專為香港學習者重新製作。</p></div>
+      <div><p className="eyebrow">B1 — B2 LISTENING LAB</p><h1>聽懂英式英語，<br/><em>逐課建立信心。</em></h1><p>{totalLessons} 篇原創生活對話、{totalQuestions} 條精準練習，專為香港學習者重新製作。</p>
+        {!isCommercialApp && <nav className="starters" aria-label="推薦入門課堂">
+          <span>從一段對話開始</span>
+          <a href={import.meta.env.BASE_URL+'lessons/b1-01/'}>B1 · 雨中街頭節</a>
+          <a href={import.meta.env.BASE_URL+'lessons/b2-156/'}>B2 · 圖書館討論</a>
+        </nav>}
+      </div>
       <div className="score-card" aria-label="學習進度"><div className="ring" style={{'--p': `${Math.round(answeredCount/totalQuestions*100)}%`} as React.CSSProperties}><strong>{answeredCount}</strong><span>/ {totalQuestions}</span></div><div><small>已回答</small><b>{correctCount} 題答對</b><span>{progress.completed.length} / {totalLessons} 課完成</span></div></div>
     </section>
 
@@ -132,7 +138,15 @@ function App() {
         <div className="library-heading"><div><span>LESSON LIBRARY</span><h2>課堂目錄</h2></div><b>{visible.length}</b></div>
         <label className="search"><span>⌕</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="搜尋主題…" aria-label="搜尋課堂"/></label>
         <div className="segmented" aria-label="程度篩選">{(['ALL','B1','B2'] as const).map(x=><button key={x} className={level===x?'active':''} onClick={()=>{setLevel(x);setUnit('ALL')}}>{x==='ALL'?'全部':x}</button>)}</div>
-        <label className="field-label">主題單元<select value={unit} onChange={e=>setUnit(e.target.value)}><option value="ALL">全部主題</option>{units.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+        <div className="field-label">
+          <div className="unit-heading">
+            <label htmlFor="unit">主題單元</label>
+            {!isCommercialApp && <a href={import.meta.env.BASE_URL+'topics/'+(unit==='ALL'?'':unit+'/')}>
+              {unit==='ALL'?'瀏覽全部主題':'查看本主題導讀'} <span aria-hidden="true">→</span>
+            </a>}
+          </div>
+          <select id="unit" value={unit} onChange={e=>setUnit(e.target.value)}><option value="ALL">全部主題</option>{units.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>
+        </div>
         <label className="review-toggle"><input type="checkbox" checked={reviewOnly} onChange={e=>setReviewOnly(e.target.checked)}/><span>只顯示有錯題的課堂</span></label>
         <div className="lesson-list">{visible.map(l => <button key={l.lesson_id} className={`lesson-item ${l.lesson_id===selected.lesson_id?'selected':''}`} onClick={()=>selectLesson(l.lesson_id)}><span className={`level-pill ${l.level.toLowerCase()}`}>{l.level}</span><span><strong>{l.title}</strong><small>{l.unit_zh_hk} · {l.questions.length} 題</small></span>{progress.completed.includes(l.lesson_id)&&<i>✓</i>}</button>)}</div>
       </aside>
@@ -151,7 +165,7 @@ function App() {
         <section className="questions"><div className="section-title"><span>CHECK YOUR LISTENING</span><h3>聆聽理解</h3></div>{selected.questions.map((q,i)=><QuestionCard key={q.id} q={q} index={i} value={progress.answers[q.id]} onAnswer={choice=>answer(q,choice)}/>)}</section>
 
         {selected.questions.some(q=>progress.answers[q.id]) && <details className="transcript"><summary>查看聆聽稿（回答後開放）</summary><div>{selected.script.map((t,i)=><p key={i}><b>{t.speaker}</b><span>{t.text}</span></p>)}</div></details>}
-        <footer className="lesson-footer"><div><b>內容版本</b><span>2026.11 重新製作原創題庫 · {contentLicenceLabel}</span></div></footer>
+        <div className="lesson-footer"><div><b>內容版本</b><span>2026.11 重新製作原創題庫 · {contentLicenceLabel}</span></div></div>
       </article>
     </main>
     <SiteFooter />
@@ -160,7 +174,18 @@ function App() {
 }
 
 function SiteFooter() {
-  return <footer className="site-footer"><span>© 2026 UK English Pass</span><a href="#legal">版權、商標及語音說明</a></footer>
+  return <footer className="site-footer">
+    <span>© 2026 UK English Pass</span>
+    <nav aria-label="網站資訊">
+      {!isCommercialApp && <>
+        <a href={import.meta.env.BASE_URL+'about/'}>關於我們</a>
+        <a href={import.meta.env.BASE_URL+'contact/'}>聯絡我們</a>
+        <a href={import.meta.env.BASE_URL+'privacy/'}>私隱政策</a>
+        <a href={import.meta.env.BASE_URL+'terms/'}>使用條款</a>
+      </>}
+      <a href="#legal">版權、商標及語音說明</a>
+    </nav>
+  </footer>
 }
 
 function LegalPage() {

@@ -100,8 +100,17 @@ page('terms/', '使用條款', '了解自修教材的用途、授權、進度記
 <h2>教材使用</h2><p>公開網頁的原創聆聽稿、題目及香港繁體中文解說採用 <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>。分享或改作時請註明 UK English Pass、來源網址、授權連結和所作修改，限非商業用途。第三方資源另依各自授權。</p>
 <p>發現錯誤可經 ${link('contact/','聯絡我們')} 回報，請附課堂及題號。</p>`)
 
-writeFileSync('dist/index.html',home.replace('</body>',`<div class="study">${nav}<h2>從一段對話開始</h2>${guide}
-<details><summary>按主題選課（${topics.size} 個主題）</summary>${cards}</details></div></body>`))
+// React replaces this static reading view on mount. Nothing follows the app root.
+const readingView = `<div id="root"><div class="study">
+<header>${link('', 'UK English Pass')} · ${link('topics/', '主題導讀')}</header>
+<main><h1>英式英語聆聽練習</h1><h2>從一段對話開始</h2>${guide}
+<details><summary>按主題選課（${topics.size} 個主題）</summary>${cards}</details></main>
+<footer class="study-nav">${link('about/', '關於我們')} ${link('contact/', '聯絡我們')} ${link('privacy/', '私隱政策')} ${link('terms/', '使用條款')}</footer>
+</div></div>`
+const homepage = home.replace('<div id="root"></div>', readingView)
+assert(homepage.includes(readingView+'</body>'))
+assert.equal(homepage.match(/<footer\b/g)?.length, 1)
+writeFileSync('dist/index.html', homepage)
 if (!/name="robots" content="noindex/i.test(read('dist/octopus/index.html'))) paths.add('octopus/')
 const urls = Array.from(paths, p => `  <url><loc>${origin}${p}</loc></url>`)
 writeFileSync('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
