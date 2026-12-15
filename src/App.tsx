@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import lessonsData from './data/lessons.json'
+import { initialLessonId } from './lessonLink'
 import type { Lesson, Level, Question } from './types'
 
 const lessons = lessonsData as Lesson[]
@@ -20,7 +21,18 @@ function App() {
   const [unit, setUnit] = useState('ALL')
   const [query, setQuery] = useState('')
   const [reviewOnly, setReviewOnly] = useState(false)
-  const [selectedId, setSelectedId] = useState(lessons[0].lesson_id)
+  const [selectedId, setSelectedId] = useState(() => initialLessonId(location.search, lessons))
+  useEffect(() => {
+    if (location.hash === '#practice') document.getElementById('practice')?.scrollIntoView()
+  }, [])
+  function selectLesson(id: string) {
+    setSelectedId(id)
+    const url = new URL(location.href)
+    if (url.searchParams.has('lesson')) {
+      url.searchParams.set('lesson', id)
+      history.replaceState(null, '', url)
+    }
+  }
   const [progress, setProgress] = useState<Progress>(initialProgress)
   const [dark, setDark] = useState(() => localStorage.getItem('ukep-theme') === 'dark')
   const [rate, setRate] = useState(0.9)
@@ -101,7 +113,10 @@ function App() {
     <header className="topbar">
       <a href={legalPage ? '#legal' : '#main'} className="skip">{legalPage ? '跳到版權內容' : '跳到練習內容'}</a>
       <a className="brand" href="#main"><img className="brand-mark" src={`${import.meta.env.BASE_URL}icons/uk-english-pass-logo.png`} alt="UK English Pass"/><span><strong>English Pass</strong><small>英式英語 · 香港學習者</small></span></a>
-      <div className="header-actions"><button className="icon-button" onClick={() => setDark(!dark)} aria-label="切換深色模式">{dark ? '☀️' : '🌙'}</button></div>
+      <div className="header-actions">
+        {!isCommercialApp && <a href={import.meta.env.BASE_URL+'topics/'}>主題導讀</a>}
+        <button className="icon-button" onClick={() => setDark(!dark)} aria-label="切換深色模式">{dark ? '☀️' : '🌙'}</button>
+      </div>
     </header>
 
     {legalPage ? <LegalPage /> : <>
@@ -119,10 +134,11 @@ function App() {
         <div className="segmented" aria-label="程度篩選">{(['ALL','B1','B2'] as const).map(x=><button key={x} className={level===x?'active':''} onClick={()=>{setLevel(x);setUnit('ALL')}}>{x==='ALL'?'全部':x}</button>)}</div>
         <label className="field-label">主題單元<select value={unit} onChange={e=>setUnit(e.target.value)}><option value="ALL">全部主題</option>{units.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
         <label className="review-toggle"><input type="checkbox" checked={reviewOnly} onChange={e=>setReviewOnly(e.target.checked)}/><span>只顯示有錯題的課堂</span></label>
-        <div className="lesson-list">{visible.map(l => <button key={l.lesson_id} className={`lesson-item ${l.lesson_id===selected.lesson_id?'selected':''}`} onClick={()=>setSelectedId(l.lesson_id)}><span className={`level-pill ${l.level.toLowerCase()}`}>{l.level}</span><span><strong>{l.title}</strong><small>{l.unit_zh_hk} · {l.questions.length} 題</small></span>{progress.completed.includes(l.lesson_id)&&<i>✓</i>}</button>)}</div>
+        <div className="lesson-list">{visible.map(l => <button key={l.lesson_id} className={`lesson-item ${l.lesson_id===selected.lesson_id?'selected':''}`} onClick={()=>selectLesson(l.lesson_id)}><span className={`level-pill ${l.level.toLowerCase()}`}>{l.level}</span><span><strong>{l.title}</strong><small>{l.unit_zh_hk} · {l.questions.length} 題</small></span>{progress.completed.includes(l.lesson_id)&&<i>✓</i>}</button>)}</div>
       </aside>
 
-      <article className="lesson-panel">
+      <article className="lesson-panel" id="practice">
+        {!isCommercialApp && <a href={import.meta.env.BASE_URL+'lessons/'+selected.lesson_id+'/'}>本課自修版 · 聆聽稿及詳解</a>}
         <div className="lesson-head"><div><div className="kicker"><span className={`level-pill ${selected.level.toLowerCase()}`}>{selected.level}</span>{selected.unit_zh_hk} · {selected.lesson_id.toUpperCase()}</div><h2>{selected.title}</h2><p>{selected.level==='B1'?'掌握主旨、細節及原因':'練習推論、觀點、對比及跟進理解'}</p></div><div className="difficulty" aria-label={`難度 ${selected.difficulty} 星`}>{[1,2,3,4,5].map(n=><span key={n} className={n<=selected.difficulty?'on':''}>●</span>)}</div></div>
 
         <section className="player" aria-label="聆聽播放器">
