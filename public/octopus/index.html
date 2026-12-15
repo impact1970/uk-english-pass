@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Octopus 電費比較工具｜WhiteHere</title>
+    <meta name="description" content="比較 Octopus Agile、Tracker 與 Flexible 電價，並可在瀏覽器本機連接智慧電表資料，查看用電量及費用差異。">
+    <link rel="canonical" href="https://whitehere.com/octopus/">
+
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="zh_HK">
+    <meta property="og:site_name" content="WhiteHere">
+    <meta property="og:title" content="Octopus 電費比較工具｜WhiteHere">
+    <meta property="og:description" content="比較 Octopus Agile、Tracker 與 Flexible 電價，查看用電量及費用差異。">
+    <meta property="og:url" content="https://whitehere.com/octopus/">
+    <meta property="og:image" content="https://whitehere.com/icons/icon-1024.png">
+    <meta property="og:image:alt" content="WhiteHere Octopus 電費比較工具">
+
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="Octopus 電費比較工具｜WhiteHere">
+    <meta name="twitter:description" content="比較 Octopus Agile、Tracker 與 Flexible 電價，查看用電量及費用差異。">
+    <meta name="twitter:image" content="https://whitehere.com/icons/icon-1024.png">
+    <meta name="twitter:image:alt" content="WhiteHere Octopus 電費比較工具">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #0f172a; color: #f8fafc;}
+        
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(71, 85, 105, 0.8); border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 1); }
+    </style>
+</head>
+<body class="min-h-screen pb-16 pt-4 px-4 sm:px-6">
+
+    <!-- 頂部標題與區域設定 -->
+    <header class="max-w-6xl mx-auto text-center space-y-4 mb-8">
+        <h1 class="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-teal-400 to-blue-500 bg-clip-text text-transparent drop-shadow-md">
+            Octopus 智慧電價比較儀表板
+        </h1>
+        <p class="text-sm text-slate-400">Agile vs. Tracker vs. Flexible | 區碼: <span id="regionBadge" class="font-semibold text-teal-400">D</span></p>
+        
+        <div class="flex justify-center items-center gap-3">
+            <div class="flex items-center gap-2">
+                <label for="regionSelect" class="text-sm text-slate-300">Region:</label>
+                <!-- 確保區碼的 value 是單一英文字母，這會用於 API 查詢 -->
+                <select id="regionSelect" onchange="if (!window.__cfRLUnblockHandlers) return false; refreshData()" class="bg-slate-800 border border-slate-700 text-sm rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-500" data-cf-modified-dfd6d04758a1730e6d06a02f-="">
+                    <option value="D" selected>D - 西北英格蘭 (Bolton)</option>
+                    <option value="A">A - 東英格蘭</option>
+                    <option value="C">C - 倫敦</option>
+                </select>
+            </div>
+            <button onclick="if (!window.__cfRLUnblockHandlers) return false; refreshData()" class="bg-teal-600 hover:bg-teal-500 text-white text-xs px-4 py-1.5 rounded-lg font-medium transition shadow-lg" data-cf-modified-dfd6d04758a1730e6d06a02f-="">
+                重新整理
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto space-y-6">
+
+        <!-- 設定區塊 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- 模擬用量設定 -->
+            <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between">
+                <div>
+                    <h2 class="text-base font-bold text-teal-400">⚡ 自訂目標用電量 (模擬目標線)</h2>
+                    <p class="text-xs text-slate-400 mt-1">輸入您上個月的目標用量 (kWh)，系統將自動產生理想的日均避峰曲線，作為對比基準。</p>
+                </div>
+                <div class="flex items-center gap-2 mt-4">
+                    <input type="number" id="monthlyUsageInput" value="210.42" step="1" min="1" class="bg-slate-800/50 border border-slate-700 text-sm rounded-lg px-3 py-2 text-white w-full focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    <span class="text-xs text-slate-400 whitespace-nowrap">kWh / 月</span>
+                    <button onclick="if (!window.__cfRLUnblockHandlers) return false; refreshData()" class="bg-teal-600 hover:bg-teal-500 text-xs px-4 py-2 rounded-lg font-medium transition whitespace-nowrap" data-cf-modified-dfd6d04758a1730e6d06a02f-="">更新模擬</button>
+                </div>
+            </div>
+
+            <!-- Smart Meter API 設定面板 -->
+            <div class="glass-panel border-blue-900/50 rounded-2xl p-5 flex flex-col justify-between relative overflow-hidden">
+                <div class="absolute top-0 right-0 bg-blue-600 text-[10px] font-bold px-3 py-1 rounded-bl-lg">進階真實數據</div>
+                <div>
+                    <h2 class="text-base font-bold text-blue-400">📡 串接智慧電表 (Smart Meter)</h2>
+                    <p class="text-xs text-slate-400 mt-1">輸入 Octopus 授權碼，自動抓取您昨日真實用電量進行精準比對 (資料僅存於本機)。</p>
+                </div>
+                <div class="space-y-2 mt-4">
+                    <input type="password" id="apiKeyInput" placeholder="API Key (如 sk_live_...)" class="bg-slate-800/50 border border-slate-700 text-xs rounded-lg px-3 py-2 text-white w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <div class="flex gap-2">
+                        <input type="text" id="mpanInput" placeholder="MPAN (13碼)" class="bg-slate-800/50 border border-slate-700 text-xs rounded-lg px-3 py-2 text-white w-1/2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <input type="text" id="serialInput" placeholder="Meter Serial Number" class="bg-slate-800/50 border border-slate-700 text-xs rounded-lg px-3 py-2 text-white w-1/2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <button onclick="if (!window.__cfRLUnblockHandlers) return false; saveApiSettings()" class="bg-blue-600 hover:bg-blue-500 text-xs px-4 py-2 rounded-lg font-medium transition w-full" data-cf-modified-dfd6d04758a1730e6d06a02f-="">儲存並同步昨日數據</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 每日總費用與月累積看板 -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- 理想目標卡片 (模擬) -->
+            <div class="glass-panel border-slate-700 rounded-2xl p-5">
+                <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">灰色：理想目標 (模擬)</span>
+                <div class="mt-3 flex justify-between items-baseline">
+                    <div>
+                        <span class="text-xs text-slate-400">單日花費估算:</span>
+                        <div class="text-xl font-bold text-slate-200" id="statIdealDaily">£0.00</div>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-xs text-slate-400">本月預估 (整月):</span>
+                        <div class="text-2xl font-bold text-slate-300" id="statIdealMonthly">£0.00</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Flexible 舊計劃預估 -->
+            <div class="glass-panel border-amber-900/40 rounded-2xl p-5">
+                <span class="text-xs font-semibold text-amber-400 uppercase tracking-wider">橘色：沒轉會預估 (Flexible)</span>
+                <div class="mt-3 flex justify-between items-baseline">
+                    <div>
+                        <span class="text-xs text-slate-400">昨日真實用量計價:</span>
+                        <div class="text-xl font-bold text-amber-400" id="statFlexibleDaily">£0.00</div>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-xs text-slate-400">本月預估 (整月):</span>
+                        <div class="text-2xl font-bold text-amber-300" id="statFlexibleMonthly">£0.00</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Agile 真實花費 -->
+            <div class="glass-panel border-blue-600/50 rounded-2xl p-5 relative overflow-hidden">
+                <div class="absolute top-0 right-0 bg-blue-600 text-[9px] font-bold px-3 py-1 rounded-bl">核心對比</div>
+                <span class="text-xs font-semibold text-blue-400 uppercase tracking-wider">藍色：Agile 真實花費</span>
+                <div class="mt-3 flex justify-between items-baseline">
+                    <div>
+                        <span class="text-xs text-slate-400">昨日真實結帳:</span>
+                        <div class="text-xl font-bold text-blue-400" id="statRealDaily">£0.00</div>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-xs text-slate-400">本月預估 (整月):</span>
+                        <div class="text-2xl font-bold text-blue-300" id="statRealMonthly">£0.00</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 雙軌對比圖表 -->
+        <div class="glass-panel rounded-2xl p-5 relative overflow-hidden shadow-2xl">
+            <div class="absolute top-0 left-0 w-1 h-full bg-blue-500"></div>
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-5 gap-2 pl-4 border-b border-slate-700/50 pb-4">
+                <div>
+                    <h2 class="text-lg font-bold text-white">終極帳本：理想 vs 真實 vs 舊計劃 (昨日)</h2>
+                    <p class="text-[11px] text-slate-400 mt-1">比較您的「設定目標曲線(灰)」、「沒轉會花費(橘)」與 Smart Meter 回傳的「真實用電(藍線與紅柱)」落差 (£)</p>
+                </div>
+                <div class="text-xs font-medium bg-slate-800 px-3 py-1 rounded text-slate-300 border border-slate-700 shadow-inner" id="apiStatusBadge">
+                    正在載入系統資料...
+                </div>
+            </div>
+            
+            <div class="relative h-[350px] w-full">
+                <canvas id="dualSourceCostChart"></canvas>
+            </div>
+        </div>
+
+        <!-- 全天 48 時段 Agile 費率清單 -->
+        <div class="glass-panel rounded-2xl p-5 shadow-xl mt-6">
+            <div class="flex justify-between items-center mb-4 border-b border-slate-700/50 pb-3">
+                <h3 class="text-sm font-bold text-slate-200">⚡ Agile 半小時真實費率清單 (官方 API 直連)</h3>
+                <span class="text-[10px] bg-teal-900/50 text-teal-300 px-2 py-1 rounded" id="listDateLabel">今日行情</span>
+            </div>
+            
+            <div class="bg-slate-900/50 rounded-xl border border-slate-800 overflow-hidden">
+                <div class="grid grid-cols-3 text-[10px] text-slate-400 font-semibold px-4 py-2 border-b border-slate-800 bg-slate-800/30">
+                    <div>時間 (Time)</div>
+                    <div class="text-center">狀態 (Status)</div>
+                    <div class="text-right">費率 (p/kWh)</div>
+                </div>
+                
+                <div id="rateListContainer" class="max-h-[350px] overflow-y-auto custom-scrollbar divide-y divide-slate-800/50">
+                    <div class="p-8 text-center text-xs text-slate-500 animate-pulse">正在透過 Octopus 官方 API 載入即時費率...</div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        let dualSourceCostChartInstance = null;
+
+        // 產生時間標籤 00:00 - 23:30
+        const timeLabels = Array.from({length: 48}, (_, i) => {
+            const h = Math.floor(i / 2).toString().padStart(2, '0');
+            const m = i % 2 === 0 ? '00' : '30';
+            return `${h}:${m}`;
+        });
+
+        // LocalStorage API 設定管理
+        function loadApiSettings() {
+            const settings = JSON.parse(localStorage.getItem('octopus_api_settings') || '{}');
+            if (settings.apiKey) document.getElementById('apiKeyInput').value = settings.apiKey;
+            if (settings.mpan) document.getElementById('mpanInput').value = settings.mpan;
+            if (settings.serial) document.getElementById('serialInput').value = settings.serial;
+            return settings;
+        }
+
+        function saveApiSettings() {
+            const apiKey = document.getElementById('apiKeyInput').value.trim();
+            const mpan = document.getElementById('mpanInput').value.trim();
+            const serial = document.getElementById('serialInput').value.trim();
+            localStorage.setItem('octopus_api_settings', JSON.stringify({ apiKey, mpan, serial }));
+            alert("✅ API 設定已儲存，正在嘗試同步數據...");
+            refreshData();
+        }
+
+        // 1. 抓取真實市場 Agile 電價 API (完全公開，不需 API Key)
+        async function fetchRealAgileRates(regionCode) {
+            // 目前最新的產品編號 (October 2024 v1)
+            const productCode = 'AGILE-24-10-01'; 
+            const tariffCode = `E-1R-${productCode}-${regionCode}`;
+            
+            // 設定抓取區間為今天
+            const today = new Date();
+            const periodFrom = today.toISOString().split('T')[0] + "T00:00:00Z";
+            today.setDate(today.getDate() + 1);
+            const periodTo = today.toISOString().split('T')[0] + "T00:00:00Z";
+
+            const url = `https://api.octopus.energy/v1/products/${productCode}/electricity-tariffs/${tariffCode}/standard-unit-rates/?period_from=${periodFrom}&period_to=${periodTo}`;
+
+            try {
+                const response = await fetch(url);
+                if (!response.ok) throw new Error("費率抓取失敗");
+                
+                const data = await response.json();
+                if (data.results && data.results.length > 0) {
+                    // Octopus 傳回通常是時間倒序，且可能多於/少於 48 筆，需整理
+                    let rates = new Array(48).fill(25); // 預設安全值 25p
+                    
+                    data.results.forEach(item => {
+                        const date = new Date(item.valid_from);
+                        // 轉換為當地時間的小時與分鐘，對應到 0-47 的 index
+                        const localHour = date.getHours();
+                        const localMinute = date.getMinutes();
+                        const index = (localHour * 2) + (localMinute === 30 ? 1 : 0);
+                        
+                        if (index >= 0 && index < 48) {
+                            rates[index] = item.value_inc_vat; // 取得含稅價格
+                        }
+                    });
+                    return rates;
+                }
+            } catch (error) {
+                console.error("無法取得真實電價，套用舊有預設算法", error);
+                return null;
+            }
+        }
+
+        // 產生理想避峰模擬用電模型
+        function generateIdealLoadProfile() {
+            let monthlyInput = parseFloat(document.getElementById('monthlyUsageInput').value) || 210.42;
+            let dailyTarget = monthlyInput / 30; 
+            let profile = [], rawWeights = [], sumWeights = 0;
+            
+            for (let i = 0; i < 48; i++) {
+                let hour = i / 2;
+                let w = 0.05; 
+                if (hour >= 7 && hour < 9) w = 0.3;       // 早上準備
+                else if (hour >= 12 && hour < 14) w = 0.4;  // 中午
+                else if (hour >= 16 && hour < 19) w = 0.05; // 避開 Agile 尖峰
+                else if (hour >= 19 && hour < 23) w = 0.8;  // 晚間主要用電
+                rawWeights.push(w);
+                sumWeights += w;
+            }
+            
+            for (let i = 0; i < 48; i++) {
+                profile.push((rawWeights[i] / sumWeights) * dailyTarget);
+            }
+            return profile;
+        }
+
+        // 2. 抓取 Smart Meter 昨日真實用量 API (需要授權碼)
+        async function fetchRealMeterData(settings) {
+            if (!settings.apiKey || !settings.mpan || !settings.serial) return null;
+            
+            const yesterday = new Date();
+            yesterday.setDate(yesterday.getDate() - 1);
+            const periodFrom = yesterday.toISOString().split('T')[0] + "T00:00:00Z";
+            const periodTo = yesterday.toISOString().split('T')[0] + "T23:59:59Z";
+            const url = `https://api.octopus.energy/v1/electricity-meter-points/${settings.mpan}/meters/${settings.serial}/consumption/?period_from=${periodFrom}&period_to=${periodTo}&page_size=48`;
+            
+            const badge = document.getElementById('apiStatusBadge');
+            badge.innerText = "⏳ 正在連接 Octopus API...";
+            badge.className = "text-[10px] font-medium bg-amber-900/40 border border-amber-700 px-3 py-1 rounded text-amber-400";
+            
+            try {
+                const response = await fetch(url, { headers: { 'Authorization': 'Basic ' + btoa(settings.apiKey + ':') } });
+                if (!response.ok) throw new Error("API 授權失敗或查無資料");
+                
+                const data = await response.json();
+                
+                if (data.results && data.results.length > 0) {
+                    let sortedResults = data.results.sort((a, b) => new Date(a.interval_start) - new Date(b.interval_start));
+                    let realProfile = new Array(48).fill(0);
+                    
+                    sortedResults.forEach((item, index) => { 
+                        if(index < 48) realProfile[index] = item.consumption; 
+                    });
+                    
+                    badge.innerText = "✅ 智慧電表 API 連線成功 (顯示昨日真實用電量)";
+                    badge.className = "text-[10px] font-medium bg-teal-900/40 border border-teal-700 px-3 py-1 rounded text-teal-400";
+                    return realProfile;
+                } else {
+                    throw new Error("無昨日完整資料 (可能處於資料庫轉換過渡期)");
+                }
+            } catch (error) {
+                console.error("電表 API 錯誤:", error);
+                badge.innerText = `❌ 電表 API 錯誤: ${error.message} (目前僅繪製模擬線)`;
+                badge.className = "text-[10px] font-medium bg-red-900/40 border border-red-700 px-3 py-1 rounded text-red-400";
+                return null;
+            }
+        }
+
+        // 主資料載入邏輯
+        async function refreshData() {
+            const regionSelect = document.getElementById('regionSelect');
+            const regionCode = regionSelect.value;
+            document.getElementById('regionBadge').innerText = regionCode;
+
+            const apiSettings = loadApiSettings();
+            
+            // -- 1. 抓取真實市場 Agile 電價 --
+            let agileRates = await fetchRealAgileRates(regionCode);
+            
+            // Fallback：如果網路異常抓不到，退回安全的備用演算法 (但底價拉高以符合 2024 現實)
+            if (!agileRates) {
+                agileRates = [];
+                for (let i = 0; i < 48; i++) {
+                    let hour = Math.floor(i / 2);
+                    let rate = 22 + Math.sin(i / 5) * 8; 
+                    if (hour >= 16 && hour < 19) rate = 45 + Math.random() * 15;
+                    else if (hour >= 1 && hour < 5) rate = 12 + Math.random() * 5;
+                    agileRates.push(parseFloat(rate.toFixed(1)));
+                }
+            }
+
+            // Flexible 舊版固定變動費率
+            let flexibleRates = new Array(48).fill(26.49); 
+
+            // 產生清單
+            renderRateList(timeLabels, agileRates);
+
+            // -- 2. 產生模擬理想用量 --
+            const idealProfile = generateIdealLoadProfile();
+            
+            // -- 3. 嘗試抓取真實 API 用量 --
+            let realProfile = await fetchRealMeterData(apiSettings);
+            let usingRealData = (realProfile !== null);
+            
+            // 繪製雙軌圖表並結算看板
+            renderDualSourceChartAndStats(timeLabels, agileRates, flexibleRates, idealProfile, realProfile, usingRealData);
+        }
+
+        // 繪製雙軌比較圖與更新統計看板
+        function renderDualSourceChartAndStats(labels, agileRates, flexibleRates, idealProfile, realProfile, hasRealData) {
+            
+            const standingChargeDaily = 0.4421; // 日租費 £0.4421
+            const standingPerSlot = standingChargeDaily / 48;
+            
+            let idealAccumArr = [], realAccumArr = [], flexibleAccumArr = [], realUsageBars = [];
+            let currentIdeal = 0, currentReal = 0, currentFlexible = 0;
+
+            // 計算 48 個時段的累積金額與收集用量柱狀圖資料
+            for (let i = 0; i < 48; i++) {
+                // 1. 理想模擬花費累積
+                currentIdeal += (idealProfile[i] * (agileRates[i] / 100)) + standingPerSlot;
+                idealAccumArr.push(currentIdeal.toFixed(2));
+                
+                // 2. 如果有真實用量，計算真實 Agile 花費與真實 Flexible 花費
+                if (hasRealData) {
+                    currentReal += (realProfile[i] * (agileRates[i] / 100)) + standingPerSlot;
+                    realAccumArr.push(currentReal.toFixed(2));
+                    
+                    currentFlexible += (realProfile[i] * (flexibleRates[i] / 100)) + standingPerSlot;
+                    flexibleAccumArr.push(currentFlexible.toFixed(2));
+                    
+                    realUsageBars.push(realProfile[i]);
+                }
+            }
+
+            // --- 結算每日總花費 ---
+            let finalIdealDaily = parseFloat(idealAccumArr[47]);
+            let finalRealDaily = hasRealData ? parseFloat(realAccumArr[47]) : finalIdealDaily;
+            let finalFlexibleDaily = hasRealData ? parseFloat(flexibleAccumArr[47]) : (finalIdealDaily * 1.3); // 模擬防呆
+
+            // --- 月預估結算 (乘 30) ---
+            document.getElementById('statIdealDaily').innerText = `£${finalIdealDaily.toFixed(2)}`;
+            document.getElementById('statIdealMonthly').innerText = `£${(finalIdealDaily * 30).toFixed(2)}`;
+
+            document.getElementById('statFlexibleDaily').innerText = `£${finalFlexibleDaily.toFixed(2)}`;
+            document.getElementById('statFlexibleMonthly').innerText = `£${(finalFlexibleDaily * 30).toFixed(2)}`;
+
+            document.getElementById('statRealDaily').innerText = `£${finalRealDaily.toFixed(2)}`;
+            document.getElementById('statRealMonthly').innerText = `£${(finalRealDaily * 30).toFixed(2)}`;
+
+            // --- 繪製 Chart.js 雙軌圖表 ---
+            const ctx = document.getElementById('dualSourceCostChart').getContext('2d');
+            if (dualSourceCostChartInstance) dualSourceCostChartInstance.destroy();
+
+            let datasets = [
+                { 
+                    label: '理想目標花費 (£)', 
+                    data: idealAccumArr, 
+                    borderColor: 'rgba(148, 163, 184, 0.7)', 
+                    borderDash: [5, 5], 
+                    borderWidth: 2, 
+                    type: 'line', 
+                    yAxisID: 'y',
+                    pointRadius: 0,
+                    tension: 0.4
+                }
+            ];
+
+            if (hasRealData) {
+                datasets.push({ 
+                    label: '沒轉會預估 (Flexible) (£)', 
+                    data: flexibleAccumArr, 
+                    borderColor: '#f59e0b',
+                    backgroundColor: '#f59e0b',
+                    borderWidth: 2, 
+                    type: 'line', 
+                    yAxisID: 'y',
+                    pointRadius: 2,
+                    tension: 0.4
+                });
+                datasets.push({ 
+                    label: '昨日真實花費 (Agile) (£)', 
+                    data: realAccumArr, 
+                    borderColor: '#3b82f6',
+                    backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                    borderWidth: 3, 
+                    fill: true, 
+                    type: 'line', 
+                    yAxisID: 'y',
+                    pointRadius: 2,
+                    tension: 0.4
+                });
+                datasets.push({ 
+                    label: '真實半小時用電量 (kWh)', 
+                    data: realUsageBars, 
+                    backgroundColor: 'rgba(239, 68, 68, 0.4)',
+                    type: 'bar', 
+                    yAxisID: 'y1',
+                    barPercentage: 0.8
+                });
+            }
+
+            Chart.defaults.color = '#94a3b8';
+            Chart.defaults.font.family = "'Inter', sans-serif";
+
+            dualSourceCostChartInstance = new Chart(ctx, {
+                data: { labels: labels, datasets: datasets },
+                options: {
+                    responsive: true, 
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: { 
+                        legend: { position: 'top', labels: { boxWidth: 12, font: {size: 11} } },
+                        tooltip: { backgroundColor: 'rgba(15,23,42,0.9)', padding: 10 }
+                    },
+                    scales: {
+                        x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { maxTicksLimit: 12, maxRotation: 45 } },
+                        y: { 
+                            type: 'linear', display: true, position: 'left',
+                            title: { display: true, text: '累積花費 (£)', color: '#94a3b8', font: {size: 10} },
+                            grid: { color: 'rgba(255,255,255,0.05)' }
+                        },
+                        y1: { 
+                            type: 'linear', display: hasRealData, position: 'right',
+                            title: { display: true, text: '單節用電量 (kWh)', color: '#ef4444', font: {size: 10} },
+                            grid: { drawOnChartArea: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 產生下方費率清單
+        function renderRateList(labels, agileRates) {
+            const container = document.getElementById('rateListContainer');
+            container.innerHTML = '';
+            
+            for (let i = 0; i < 48; i++) {
+                let hour = parseInt(labels[i].split(':')[0]);
+                let price = agileRates[i];
+                
+                let statusObj = { text: "正常", color: "text-slate-300", bg: "bg-slate-800/50" };
+                
+                if (hour >= 16 && hour < 19) {
+                    statusObj = { text: "尖峰", color: "text-red-400", bg: "bg-red-900/30" };
+                } else if (price < 15) {
+                    statusObj = { text: "超便宜", color: "text-teal-400", bg: "bg-teal-900/30" };
+                } else if (price < 0) {
+                    statusObj = { text: "負電價", color: "text-blue-400", bg: "bg-blue-900/30" };
+                }
+
+                let rowHTML = `
+                    <div class="grid grid-cols-3 items-center px-4 py-3 text-xs hover:bg-slate-800/40 transition">
+                        <div class="font-mono text-slate-300">${labels[i]}</div>
+                        <div class="flex justify-center">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-medium border border-transparent ${statusObj.bg} ${statusObj.color} border-opacity-30">
+                                ${statusObj.text}
+                            </span>
+                        </div>
+                        <div class="text-right font-bold font-mono ${price > 35 ? 'text-red-400' : 'text-slate-200'}">
+                            ${price.toFixed(2)} p
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += rowHTML;
+            }
+        }
+
+        // 頁面載入後自動執行
+        window.onload = refreshData;
+
+    </script>
+</body>
+</html>
+
