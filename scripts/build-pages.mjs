@@ -124,7 +124,15 @@ const readingView = `<div id="root"><div class="study">
 <details><summary>按主題選課（${topics.size} 個主題）</summary>${cards}</details></main>
 <footer class="study-nav">${link('about/', '關於我們')} ${link('contact/', '聯絡我們')} ${link('privacy/', '私隱政策')} ${link('terms/', '使用條款')}</footer>
 </div></div>`
+// Verify the public WhiteHere homepage without loading ad scripts on either host.
+const account = 'ca-pub-7347464317968063'
+assert(read('dist/ads.txt').split(/\r?\n/).some(line =>
+  line.trim() === 'google.com, '+account.slice(3)+', DIRECT, f08c47fec0942fa0'))
+const verification = '<meta name="google-adsense-account" content="'+account+'">'
 const homepage = home.replace('<div id="root"></div>', readingView)
+  .replace('</head>', base === '/' ? verification+'\n  </head>' : '</head>')
+if (base === '/') assert(homepage.split('</head>')[0].includes(verification))
+assert.equal(homepage.match(/google-adsense-account/gi)?.length ?? 0, base === '/' ? 1 : 0)
 assert(homepage.includes(readingView+'</body>'))
 assert.equal(homepage.match(/<footer\b/g)?.length, 1)
 writeFileSync('dist/index.html', homepage)
