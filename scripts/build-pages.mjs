@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
+import { listeningTip, presentQuestion } from '../src/study.mjs'
 import assert from 'node:assert/strict'
 
 const read = path => readFileSync(path, 'utf8')
@@ -59,7 +60,14 @@ for (const [key, group] of topics) {
   assert(tips[key])
   const unit = group[0].unit_zh_hk
   const topic = 'topics/'+key+'/'
-  page(topic, unit+'聆聽練習', tips[key], `<p>${tips[key]}</p><ol>${group.map(l =>
+  const ranked = group.toSorted((a,b) => a.level.localeCompare(b.level) || a.difficulty - b.difficulty)
+  const route = [ranked[0], ranked[Math.floor(ranked.length/2)], ranked.at(-1)]
+  const stages = ['起步', '鞏固', '挑戰']
+  const path = route.map((l,i) => `<li class="card"><strong>${stages[i]} · ${l.level}</strong><br>
+    ${link('lessons/'+l.lesson_id+'/',l.title)}<br>${esc(listeningTip(l))}</li>`).join('')
+  page(topic, unit+'聆聽練習', tips[key], `<p>${tips[key]}</p>
+    <h2>建議練習次序</h2><ol class="cards">${path}</ol>
+    <h2>全部課堂</h2><ol>${group.map(l =>
     `<li>${l.level} · ${link('lessons/'+l.lesson_id+'/',l.title)}</li>`).join('')}</ol>`)
   for (const [i,l] of group.entries()) {
     const id = l.lesson_id
@@ -67,12 +75,14 @@ for (const [key, group] of topics) {
     const next = group[(i+1)%group.length]
     page('lessons/'+id+'/', l.level+' · '+l.title, unit+'英式聆聽練習。'+l.questions[0].prompt+' 附對話及香港繁體中文解說。', `
       ${link(topic, unit)} · ${id.toUpperCase()}
-      <p>${tips[key]}</p><audio controls preload="none" src="${base}${esc(l.audio.file)}"></audio>
+      <p>${esc(listeningTip(l))}</p><audio controls preload="none" src="${base}${esc(l.audio.file)}"></audio>
       <p><a class="cta" href="${base}?lesson=${id}#practice">開始本課互動答題</a> 答題後可在原有練習頁記錄進度。</p>
-      <section><h2>聆聽稿</h2>${l.script.map(t=>`<p lang="en-GB"><b>${esc(t.speaker)}</b>　${esc(t.text)}</p>`).join('')}</section>
-      <h2>自測與解題</h2>${l.questions.map((q,n)=>`<section><h3 lang="en-GB">${n+1}. ${esc(q.prompt)}</h3>
-      ${q.options.map(o=>`<p lang="en-GB">${esc(o.id)}. ${esc(o.text)}</p>`).join('')}
-      <details><summary>查看答案及原因</summary>${esc(q.answer)} · ${esc(q.explanation_zh_hk)}</details></section>`).join('')}
+      <details><summary>查看聆聽稿</summary>${l.script.map(t=>`<p lang="en-GB"><b>${esc(t.speaker)}</b>　${esc(t.text)}</p>`).join('')}</details>
+      <h2>自測與解題</h2>${l.questions.map((q,n)=>{
+      const {options, answerLetter, explanation} = presentQuestion(q)
+      return `<section><h3 lang="en-GB">${n+1}. ${esc(q.prompt)}</h3>
+      ${options.map(o=>`<p lang="en-GB">${esc(o.letter)}. ${esc(o.text)}</p>`).join('')}
+      <details><summary>查看答案及原因</summary>${esc(answerLetter)} · ${esc(explanation)}</details></section>`}).join('')}
       <p>下一課　${link('lessons/'+next.lesson_id+'/', next.title)}</p>`)
   }
 }
@@ -140,7 +150,8 @@ for (const p of paths) {
   if (p) checkAdFree(html, p)
   if (p.startsWith('lessons/')) {
     assert(html.includes('href="'+base+'?lesson='+p.split('/')[1]+'#practice"'),p)
-    assert.equal(html.match(/<details>/g)?.length,3,p)
+    assert.equal(html.match(/<details><summary>查看聆聽稿<\/summary>/g)?.length,1,p)
+    assert.equal(html.match(/<details><summary>查看答案及原因<\/summary>/g)?.length,3,p)
   }
   assert.equal(html.match(/rel="canonical"/g)?.length,1,p)
   assert(html.includes('rel="canonical" href="'+origin+p+'"'),p)

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { listeningTip, presentQuestion } from './study.mjs'
 import lessonsData from './data/lessons.json'
 import { initialLessonId } from './lessonLink'
 import type { Lesson, Level, Question } from './types'
@@ -124,8 +125,8 @@ function App() {
       <div><p className="eyebrow">B1 — B2 LISTENING LAB</p><h1>聽懂英式英語，<br/><em>逐課建立信心。</em></h1><p>{totalLessons} 篇原創生活對話、{totalQuestions} 條精準練習，專為香港學習者重新製作。</p>
         {!isCommercialApp && <nav className="starters" aria-label="推薦入門課堂">
           <span>從一段對話開始</span>
-          <a href={import.meta.env.BASE_URL+'lessons/b1-01/'}>B1 · 雨中街頭節</a>
-          <a href={import.meta.env.BASE_URL+'lessons/b2-156/'}>B2 · 圖書館討論</a>
+          <a href={import.meta.env.BASE_URL+'lessons/b1-01/'}>B1 · 雨中街頭節｜聽清時間</a>
+          <a href={import.meta.env.BASE_URL+'lessons/b2-156/'}>B2 · 圖書館討論｜分辨立場</a>
         </nav>}
       </div>
       <div className="score-card" aria-label="學習進度"><div className="ring" style={{'--p': `${Math.round(answeredCount/totalQuestions*100)}%`} as React.CSSProperties}><strong>{answeredCount}</strong><span>/ {totalQuestions}</span></div><div><small>已回答</small><b>{correctCount} 題答對</b><span>{progress.completed.length} / {totalLessons} 課完成</span></div></div>
@@ -153,7 +154,7 @@ function App() {
 
       <article className="lesson-panel" id="practice">
         {!isCommercialApp && <a href={import.meta.env.BASE_URL+'lessons/'+selected.lesson_id+'/'}>本課自修版 · 聆聽稿及詳解</a>}
-        <div className="lesson-head"><div><div className="kicker"><span className={`level-pill ${selected.level.toLowerCase()}`}>{selected.level}</span>{selected.unit_zh_hk} · {selected.lesson_id.toUpperCase()}</div><h2>{selected.title}</h2><p>{selected.level==='B1'?'掌握主旨、細節及原因':'練習推論、觀點、對比及跟進理解'}</p></div><div className="difficulty" aria-label={`難度 ${selected.difficulty} 星`}>{[1,2,3,4,5].map(n=><span key={n} className={n<=selected.difficulty?'on':''}>●</span>)}</div></div>
+        <div className="lesson-head"><div><div className="kicker"><span className={`level-pill ${selected.level.toLowerCase()}`}>{selected.level}</span>{selected.unit_zh_hk} · {selected.lesson_id.toUpperCase()}</div><h2>{selected.title}</h2><p>{listeningTip(selected)}</p></div><div className="difficulty" aria-label={`難度 ${selected.difficulty} 星`}>{[1,2,3,4,5].map(n=><span key={n} className={n<=selected.difficulty?'on':''}>●</span>)}</div></div>
 
         <section className="player" aria-label="聆聽播放器">
           <button className="play" onClick={speak} aria-label="播放或重播">{speaking?'↻':'▶'}</button>
@@ -230,9 +231,10 @@ function LegalPage() {
 }
 
 function QuestionCard({q,index,value,onAnswer}:{q:Question,index:number,value?:string,onAnswer:(id:string)=>void}) {
+  const { options, answerLetter, explanation } = presentQuestion(q)
   const answered = Boolean(value); const correct = value === q.answer
   const labels: Record<string,string> = {'single-choice':'單選','paraphrase':'同義理解','best-response':'最佳回應','true-false-not-given':'是非／未提及','event-ordering':'事件次序','matching':'配對','inference':'推論','speaker-opinion':'說話者觀點'}
-  return <fieldset className={`question-card ${answered?(correct?'correct':'incorrect'):''}`}><legend><span>{index+1}</span><small>{labels[q.type]}</small>{answered&&<b>{correct?'答對了':'再留意細節'}</b>}</legend><h4>{q.prompt}</h4><div className="options">{q.options.map(o=><label key={o.id} className={`${value===o.id?'chosen':''} ${answered&&o.id===q.answer?'answer':''}`}><input type="radio" name={q.id} value={o.id} checked={value===o.id} onChange={()=>onAnswer(o.id)}/><span>{o.id}</span><b>{o.text}</b></label>)}</div>{answered&&<div className="explanation"><strong>{correct?'✓ 正確':'正確答案：'+q.answer}</strong><p>{q.explanation_zh_hk}</p></div>}</fieldset>
+  return <fieldset className={`question-card ${answered?(correct?'correct':'incorrect'):''}`}><legend><span>{index+1}</span><small>{labels[q.type]}</small>{answered&&<b>{correct?'答對了':'再留意細節'}</b>}</legend><h4>{q.prompt}</h4><div className="options">{options.map(o=><label key={o.id} className={`${value===o.id?'chosen':''} ${answered&&o.id===q.answer?'answer':''}`}><input type="radio" name={q.id} value={o.id} checked={value===o.id} onChange={()=>onAnswer(o.id)}/><span>{o.letter}</span><b>{o.text}</b></label>)}</div>{answered&&<div className="explanation"><strong>{correct?'✓ 正確':'正確答案：'+answerLetter}</strong><p>{explanation}</p></div>}</fieldset>
 }
 
 export default App
