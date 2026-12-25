@@ -226,6 +226,7 @@ function LegalPage() {
       <p><a href={`${import.meta.env.BASE_URL}legal/THIRD_PARTY_NOTICES.txt`} target="_blank" rel="noreferrer">查看完整 Third-Party Notices</a>，包括合成語音、生成工具及程式元件的授權資料。</p>
     </section>
 
+    {isCommercialApp && <p><a href={`${import.meta.env.BASE_URL}legal/ios-privacy.html`}>私隱政策及支援</a></p>}
     <p className="legal-updated">最後更新：2026 年 11 月</p>
   </main>
 }

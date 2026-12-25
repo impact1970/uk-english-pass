@@ -1,0 +1,33 @@
+workflows:
+  ios-app-store:
+    name: UK English Pass iOS
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: codemagic
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.nelnel.ukenglishpass
+      node: 24
+      xcode: latest
+    scripts:
+      - name: Install dependencies
+        script: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - name: Bundle the offline app
+        script: pnpm ios:sync
+      - name: Set the build number and sign
+        script: |
+          perl -0pi -e 's/CURRENT_PROJECT_VERSION = [^;]+;/CURRENT_PROJECT_VERSION = $ENV{BUILD_NUMBER};/g' ios/App/App.xcodeproj/project.pbxproj
+          xcode-project use-profiles
+      - name: Build signed IPA
+        script: xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false
