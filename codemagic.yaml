@@ -1,4 +1,22 @@
 workflows:
+  ios-screenshots:
+    name: UK English Pass Build 1 simulator screenshots
+    instance_type: mac_mini_m2
+    max_build_duration: 15
+    environment:
+      node: 24
+      xcode: "27.2"
+    scripts:
+      - name: Prepare Build 1 app
+        script: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          pnpm ios:sync
+      - name: Capture the running iPhone app
+        script: bash scripts/capture-ios-screenshot.sh
+    artifacts:
+      - screenshots/*.png
+
   ios-app-store:
     name: UK English Pass iOS
     instance_type: mac_mini_m2
