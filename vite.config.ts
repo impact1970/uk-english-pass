@@ -10,6 +10,12 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), ...(commercialApp ? [{
       name: 'offline-app-assets',
       apply: 'build' as const,
+      transformIndexHtml: {
+        order: 'post' as const,
+        handler(html: string) {
+          return html.replace('<script type="module" crossorigin ', '<script defer ')
+        },
+      },
       writeBundle({ dir = 'dist' }) {
         for (const asset of ['audio', 'icons', 'legal', 'manifest.webmanifest']) {
           cpSync(resolve('public', asset), resolve(dir, asset), { recursive: true })
@@ -18,5 +24,9 @@ export default defineConfig(({ mode }) => {
     }] : [])],
     base: commercialApp || !process.env.GITHUB_ACTIONS ? '/' : '/uk-english-pass/',
     publicDir: commercialApp ? false : 'public',
+    build: commercialApp ? {
+      modulePreload: false,
+      rolldownOptions: { output: { format: 'iife', inlineDynamicImports: true } },
+    } : undefined,
   }
 })
