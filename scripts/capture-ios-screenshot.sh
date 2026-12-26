@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-runtime=$(xcrun simctl list runtimes available -j | jq -r '[.runtimes[] | select(.isAvailable and (.identifier | contains(".iOS-")))] | last | .identifier // empty')
-[[ -n "$runtime" ]]
-device=$(xcrun simctl create "UK English Pass" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro "$runtime")
-trap 'xcrun simctl shutdown "$device" || true; xcrun simctl delete "$device" || true' EXIT
+device=$(xcrun simctl list devices available -j | jq -r '
+  [.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[]
+    | select(.isAvailable and (.name == "iPhone 17 Pro" or .name == "iPhone 16 Pro"))]
+  | sort_by(.name) | last | .udid // empty')
+[[ -n "$device" ]]
+trap 'xcrun simctl shutdown "$device" || true' EXIT
 xcrun simctl boot "$device"
 
 xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
